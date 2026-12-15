@@ -38,6 +38,9 @@
             <sch:assert test=".[@value = 'yes' or @value = 'no']">'value' attribute required that's either 'yes' or 'no'</sch:assert>
             <sch:assert test="count(@*) = 1">Only the value attribute is allowed</sch:assert>
         </sch:rule>
+        <sch:rule context="nts:minimumId">
+            <sch:assert test="@source and @mode">Provide a source XML fixture and a comparison mode.</sch:assert>
+        </sch:rule>
         <sch:rule context="nts:fixture">
             <sch:assert test="@id">'id' attribute required</sch:assert>
             <sch:assert test="@href">'href' attribute required</sch:assert>

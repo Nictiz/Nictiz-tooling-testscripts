@@ -483,20 +483,23 @@ The following optional parameters may be used:
 
 ### Generating minimum fixtures
 
-Select XML scenario resources with Ant include patterns in the project's `build.properties`.
-Each property enables its mode independently. To generate both from the same resources:
+Within an NTS assert, use `nts:minimumId` to name the XML source fixture (relative
+to the reference directory) and select exactly one mode:
 
-```properties
-minimumfixtures.checkcontent.includes = cases/**/*.xml
-minimumfixtures.fullcomparison.includes = cases/**/*.xml
+```xml
+<assert>
+    <direction value="response"/>
+    <nts:minimumId source="cases/Patient.xml" mode="CheckContent"/>
+    <warningOnly value="false"/>
+</assert>
 ```
 
-Patterns are relative to the reference directory (normally `_reference`). For
-`cases/Patient.xml` the build writes `minimum/checkcontent/cases/Patient-min.xml` and
-`minimum/fullcomparison/cases/Patient-full-min.xml` in the output reference directory.
-Subdirectories keep identically named resources in different cases separate. A fixture
-authored at the corresponding minimum path takes precedence. The build skips `minimum/**`
-when selecting inputs and resolves fixture inclusions before generating the minimums.
+The build expands this instruction to a FHIR minimumId and its fixture declaration.
+After target filtering it generates each requested source and mode combination once
+from the processed fixture. The example writes
+`minimum/generated/checkcontent/cases/Patient.xml` under the output reference
+directory. To request FullComparison, use `mode="FullComparison"` in the relevant
+assert. A normal FHIR `minimumId` can still reference a hand-authored fixture.
 
 * **CheckContent** uses the STU3 or R4 StructureDefinitions and the datatype annotations
   used by `nts:contentAsserts`. For example, a code retains its value, a string normally
@@ -507,9 +510,6 @@ when selecting inputs and resolves fixture inclusions before generating the mini
   references. Its transformation mode is separate so datatype-specific rules can be added.
   Both modes omit resource ids and narratives and mark code-specification extensions
   optional on their direct value element.
-
-TestScript authors can reference the generated XML fixtures explicitly. Enabling generation
-does not add assertions or remove existing `nts:contentAsserts`.
 
 ### Building multiple projects
 

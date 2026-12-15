@@ -2,11 +2,39 @@
     xmlns="http://hl7.org/fhir" xmlns:f="http://hl7.org/fhir"
     xmlns:nts="http://nictiz.nl/xsl/testscript" exclude-result-prefixes="#all">
     <xsl:import href="_fixtureMetadata.xsl"/>
-    <xsl:param name="minimumMode" required="yes"/>
+    <xsl:param name="minimumMode" select="''"/>
     <xsl:param name="fhirVersion" required="yes"/>
     <xsl:variable name="instruction" select="'http://fhir.interoplab.eu/fhir/StructureDefinition/Interoplab-CL-ext-minimumId-'"/>
 
+    <xsl:param name="referenceRoot" select="''"/>
+
+    <xsl:template name="generateRequestedFixtures">
+        <xsl:for-each select="/requests/fixture">
+            <xsl:variable name="path" select="string(@path)"/>
+            <xsl:variable name="relative" select="substring-after($path, 'minimum/generated/')"/>
+            <xsl:variable name="mode" select="substring-before($relative, '/')"/>
+            <xsl:variable name="source" select="substring-after($relative, '/')"/>
+            <xsl:if test="not($mode = ('checkcontent','fullcomparison')) or
+                          not(ends-with($source,'.xml')) or tokenize($source,'/') = ('', '.', '..') or matches($source,'[:\\?#%;]')">
+                <xsl:message terminate="yes">Invalid generated minimum fixture path: <xsl:value-of select="$path"/></xsl:message>
+            </xsl:if>
+            <xsl:variable name="destination" select="resolve-uri(iri-to-uri($path), $referenceRoot)"/>
+            <xsl:if test="not(doc-available($destination))">
+                <xsl:variable name="input" select="resolve-uri(iri-to-uri($source), $referenceRoot)"/>
+                <xsl:if test="not(doc-available($input))">
+                    <xsl:message terminate="yes">Missing minimumId source fixture: <xsl:value-of select="$source"/></xsl:message>
+                </xsl:if>
+                <xsl:result-document href="{$destination}">
+                    <xsl:apply-templates select="doc($input)">
+                        <xsl:with-param name="mode" select="$mode"/>
+                    </xsl:apply-templates>
+                </xsl:result-document>
+            </xsl:if>
+        </xsl:for-each>
+    </xsl:template>
+
     <xsl:template match="/">
+        <xsl:param name="mode" select="$minimumMode"/>
         <xsl:if test="not(f:*) or not(lower-case($fhirVersion) = ('stu3','r4'))">
             <xsl:message terminate="yes">Minimum fixture generation requires a STU3 or R4 FHIR XML resource.</xsl:message>
         </xsl:if>
@@ -14,7 +42,7 @@
             <xsl:message terminate="yes">Resolve nts:includeFixture before generating a minimum fixture.</xsl:message>
         </xsl:if>
         <xsl:choose>
-            <xsl:when test="$minimumMode = 'checkcontent'">
+            <xsl:when test="$mode = 'checkcontent'">
                 <xsl:variable name="typed">
                     <xsl:call-template name="annotateFixture">
                         <xsl:with-param name="fixture" select="*"/>
@@ -22,7 +50,7 @@
                 </xsl:variable>
                 <xsl:apply-templates select="$typed/*" mode="checkcontent"/>
             </xsl:when>
-            <xsl:when test="$minimumMode = 'fullcomparison'">
+            <xsl:when test="$mode = 'fullcomparison'">
                 <xsl:apply-templates select="*" mode="fullcomparison"/>
             </xsl:when>
             <xsl:otherwise><xsl:message terminate="yes">Unknown minimum fixture mode.</xsl:message></xsl:otherwise>

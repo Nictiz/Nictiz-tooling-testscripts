@@ -57,6 +57,33 @@
         </fixture>
     </xsl:template>
     
+    <!-- The generated path records both inputs so the fixture build can use the
+         declarations that survive component expansion and target filtering. -->
+    <xsl:template match="nts:minimumId" mode="expand">
+        <xsl:param name="referenceBase" tunnel="yes"/>
+        <xsl:variable name="mode" select="lower-case(@mode)"/>
+        <xsl:variable name="source" select="string(@source)"/>
+        <xsl:if test="not(parent::f:assert) or count(../(f:minimumId | nts:minimumId)) != 1">
+            <xsl:message terminate="yes">Use exactly one minimumId per assert.</xsl:message>
+        </xsl:if>
+        <xsl:if test="not($mode = ('checkcontent', 'fullcomparison'))">
+            <xsl:message terminate="yes">nts:minimumId requires mode CheckContent or FullComparison.</xsl:message>
+        </xsl:if>
+        <xsl:if test="not(ends-with($source, '.xml')) or tokenize($source, '/') = ('', '.', '..')
+                      or matches($source, '[:\\?#%;]')">
+            <xsl:message terminate="yes">nts:minimumId requires a relative XML fixture path in @source.</xsl:message>
+        </xsl:if>
+        <xsl:variable name="id" select="concat('nts-minimum-', count(preceding::nts:minimumId) + 1)"/>
+        <fixture id="{$id}">
+            <autocreate value="false"/>
+            <autodelete value="false"/>
+            <resource>
+                <reference value="{nts:constructFilePath($referenceBase, concat('minimum/generated/', $mode, '/', $source))}"/>
+            </resource>
+        </fixture>
+        <minimumId value="{$id}"/>
+    </xsl:template>
+
     <!-- Handle the magic parameter $_FORMAT in contentType -->
     <xsl:template match="f:contentType/@value" mode="expand">
         <xsl:param name="scenario" tunnel="yes"/>

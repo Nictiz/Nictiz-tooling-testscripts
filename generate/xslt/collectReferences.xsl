@@ -18,6 +18,7 @@
     
     <xsl:param name="inputDir" required="yes"/>
     <xsl:param name="referencesFile" required="yes"/>
+    <xsl:param name="minimumFixturesFile" select="''"/>
     <xsl:param name="includesDir" select="'../_reference/'"/>
     
     <xsl:variable name="includesDirNormalized">
@@ -39,6 +40,27 @@
                 <xsl:value-of select="substring-after(f:resource/f:reference/@value, $includesDirNormalized)"/>        
             </xsl:for-each>
         </xsl:variable>
+
+        <xsl:if test="$minimumFixturesFile">
+            <xsl:variable name="minimumPaths" as="xs:string*">
+                <xsl:for-each select="$testScripts/f:TestScript">
+                    <xsl:variable name="ids" select=".//f:assert/f:minimumId/@value"/>
+                    <xsl:for-each select="f:fixture[@id = $ids]">
+                        <xsl:variable name="path" select="substring-after(f:resource/f:reference/@value, $includesDirNormalized)"/>
+                        <xsl:if test="starts-with($path, 'minimum/generated/')">
+                            <xsl:sequence select="$path"/>
+                        </xsl:if>
+                    </xsl:for-each>
+                </xsl:for-each>
+            </xsl:variable>
+            <xsl:result-document href="{concat('file:///', translate($minimumFixturesFile, '\', '/'))}" method="xml">
+                <requests>
+                    <xsl:for-each select="distinct-values($minimumPaths)">
+                        <fixture path="{.}"/>
+                    </xsl:for-each>
+                </requests>
+            </xsl:result-document>
+        </xsl:if>
 
         <xsl:variable name="rules" as="xs:string*">
             <xsl:for-each select="$testScripts//f:extension[@url = 'http://fhir.interoplab.eu/fhir/StructureDefinition/Interoplab-CL-ext-rule']">

@@ -266,7 +266,7 @@
             <propertyregex property="commoncomponents.dir.abs.normalized" input="${commoncomponents.dir.abs}" regexp="[\\]" replace="/" global="true" defaultValue="${commoncomponents.dir.abs}"/>
 
             <!-- Switched to <java> because the <xslt> ant task doesn't support (an equivalent of) the -it flag -->
-            <java classname="net.sf.saxon.Transform" classpath="${Saxon-HE.jar}" logError="true">
+            <java classname="net.sf.saxon.Transform" classpath="${Saxon-HE.jar}" logError="true" failonerror="true">
                 <classpath location="${Saxon-HE.jar}"/>
                 <arg value="-it:buildFilesInTargetFolder" />
                 <arg value="-xsl:${xslt.dir}/generateTestScriptFolder.xsl" />
@@ -289,47 +289,15 @@
         <attribute name="references.file" description="The file to store the list of references fixtures and rules to, formatted as an Ant property file with the property's 'fixtures' and 'rules', each containing a list of files separated by a semicolon. If there are already fixtures/rules listed in this file, the new ones are appended."/>
 
         <sequential>
-            <java classname="net.sf.saxon.Transform" classpath="${Saxon-HE.jar}" logError="true">
+            <java classname="net.sf.saxon.Transform" classpath="${Saxon-HE.jar}" logError="true" failonerror="true">
                 <classpath location="${Saxon-HE.jar}"/>
                 <arg value="-it:collectReferencesInFolder" />
                 <arg value="-xsl:${xslt.dir}/collectReferences.xsl" />
                 <arg value="inputDir=${output.dir.abs}"/>
                 <arg value="referencesFile=@{references.file}"/>
+                <arg value="minimumFixturesFile=${minimum.requests.file}"/>
                 <arg value="includesDir=../${reference.subdir}/"/>
             </java>
-        </sequential>
-    </macrodef>
-
-    <macrodef name="generate-minimum-fixtures">
-        <attribute name="mode"/>
-        <attribute name="suffix"/>
-        <sequential>
-            <if>
-                <and>
-                    <isset property="minimumfixtures.@{mode}.includes"/>
-                    <not><equals arg1="${minimumfixtures.@{mode}.includes}" arg2="" trim="true"/></not>
-                </and>
-                <then>
-                    <local name="fixture.root"/>
-                    <property name="fixture.root" location="${output.dir.abs}/${reference.subdir}"/>
-                    <xslt basedir="${fixture.root}" destdir="${fixture.root}/minimum/@{mode}"
-                          style="${xslt.dir}/generateMinimumFixture.xsl" useImplicitFileset="false" failOnNoResources="false"
-                          classpath="${Saxon-HE.jar}">
-                        <factory name="net.sf.saxon.TransformerFactoryImpl"/>
-                        <fileset dir="${fixture.root}" includes="${minimumfixtures.@{mode}.includes}" excludes="minimum/**">
-                            <filename name="**/*.xml"/>
-                            <not>
-                                <present targetdir="${reference.dir}/minimum/@{mode}">
-                                    <globmapper from="*.xml" to="*@{suffix}.xml"/>
-                                </present>
-                            </not>
-                        </fileset>
-                        <globmapper from="*.xml" to="*@{suffix}.xml"/>
-                        <param name="minimumMode" expression="@{mode}"/>
-                        <param name="fhirVersion" expression="${fhir.version}"/>
-                    </xslt>
-                </then>
-            </if>
         </sequential>
     </macrodef>
 
@@ -367,8 +335,14 @@
                 </then>
             </if>
 
-            <generate-minimum-fixtures mode="checkcontent" suffix="-min"/>
-            <generate-minimum-fixtures mode="fullcomparison" suffix="-full-min"/>
+            <makeurl file="${output.dir.abs}/${reference.subdir}" property="minimum.reference.url"/>
+            <java classname="net.sf.saxon.Transform" classpath="${Saxon-HE.jar}" failonerror="true">
+                <arg value="-s:${minimum.requests.file}"/>
+                <arg value="-xsl:${xslt.dir}/generateMinimumFixture.xsl"/>
+                <arg value="-it:generateRequestedFixtures"/>
+                <arg value="referenceRoot=${minimum.reference.url}/"/>
+                <arg value="fhirVersion=${fhir.version}"/>
+            </java>
 
             <!-- Check if all declared fixtures exist or, when it is a JSON fixture, an XML equivalent exists. -->
             <for param="fixture" list="${fixtures}" delimiter=";">
@@ -498,6 +472,8 @@
 
         <!-- Create a temporary file to collect all the used fixtures -->
         <tempfile property="references.file" suffix=".txt" createfile="true" deleteonexit="true"/>
+
+        <tempfile property="minimum.requests.file" suffix=".xml" createfile="true" deleteonexit="true"/>
 
         <!-- Check if there are files in the fileset. -->
         <condition property="nts.files.available">
