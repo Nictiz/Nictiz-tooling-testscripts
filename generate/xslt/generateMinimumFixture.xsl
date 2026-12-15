@@ -1,11 +1,9 @@
 <xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
     xmlns="http://hl7.org/fhir" xmlns:f="http://hl7.org/fhir"
     xmlns:nts="http://nictiz.nl/xsl/testscript" exclude-result-prefixes="#all">
-    <xsl:import href="_generateContentAsserts.xsl"/>
+    <xsl:import href="_fixtureMetadata.xsl"/>
     <xsl:param name="minimumMode" required="yes"/>
     <xsl:param name="fhirVersion" required="yes"/>
-    <!-- Used only by the TestScript templates in the imported stylesheet. -->
-    <xsl:param name="referenceDir" select="''"/>
     <xsl:variable name="instruction" select="'http://fhir.interoplab.eu/fhir/StructureDefinition/Interoplab-CL-ext-minimumId-'"/>
 
     <xsl:template match="/">
@@ -18,9 +16,9 @@
         <xsl:choose>
             <xsl:when test="$minimumMode = 'checkcontent'">
                 <xsl:variable name="typed">
-                    <xsl:apply-templates select="*" mode="generateContentAsserts.addMetaData">
-                        <xsl:with-param name="structureDefinition" select="document(concat($libPath,'/',local-name(*),'.xml'))" tunnel="yes"/>
-                    </xsl:apply-templates>
+                    <xsl:call-template name="annotateFixture">
+                        <xsl:with-param name="fixture" select="*"/>
+                    </xsl:call-template>
                 </xsl:variable>
                 <xsl:apply-templates select="$typed/*" mode="checkcontent"/>
             </xsl:when>
@@ -32,7 +30,7 @@
     </xsl:template>
 
     <xsl:template match="f:*[parent::f:contained or parent::f:resource or parent::f:outcome][matches(local-name(),'^[A-Z]')]"
-                  mode="generateContentAsserts.addMetaData">
+                  mode="fixtureMetadata">
         <xsl:next-match>
             <xsl:with-param name="structureDefinition" select="document(concat($libPath,'/',local-name(),'.xml'))" tunnel="yes"/>
             <xsl:with-param name="parentElementPath" select="''"/>
