@@ -133,6 +133,19 @@
     
     <!-- === Here be functions ==================================================================================== -->
     
+    <xsl:function name="nts:discriminatorFilter" as="xs:string">
+        <xsl:param name="instruction" as="element()"/>
+        <xsl:variable name="criteria" select="if ($instruction/@discriminator)
+            then $instruction/@discriminator else $instruction/nts:discriminator"/>
+        <xsl:sequence select="if (exists($criteria)) then concat('.where(', string-join($criteria, ' and '), ')') else ''"/>
+    </xsl:function>
+
+    <xsl:function name="nts:bundleSelection" as="xs:string">
+        <xsl:param name="resourceType" as="xs:string"/>
+        <xsl:param name="filter" as="xs:string"/>
+        <xsl:sequence select="concat('Bundle.entry.resource.ofType(', $resourceType, ')', $filter)"/>
+    </xsl:function>
+
     <!-- Construct an XML file path from the elements.
          param base is the folder where the XML file resides
          param filename is the name of the XML file in the folder

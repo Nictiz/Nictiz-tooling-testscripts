@@ -83,19 +83,7 @@
         <!-- Expand all nts:contentAsserts tags -->
         <xsl:for-each select="nts:contentAsserts">
             <xsl:variable name="href" select="@href"/>
-            <xsl:variable name="discriminator">
-                <xsl:choose>
-                    <xsl:when test="@discriminator">
-                        <xsl:value-of select="concat('.where(', @discriminator, ')')"/>
-                    </xsl:when>
-                    <xsl:when test=".[nts:discriminator]">
-                        <xsl:value-of select="concat('.where(', string-join(./nts:discriminator, ' and '), ')')"/>
-                    </xsl:when>
-                    <xsl:otherwise>
-                        <xsl:value-of select="''"/>
-                    </xsl:otherwise>
-                </xsl:choose>
-            </xsl:variable>
+            <xsl:variable name="discriminator" select="nts:discriminatorFilter(.)"/>
             <xsl:variable name="selector" select="if (@selector) then @selector else ''"/>
             <xsl:if test="ends-with(translate($discriminator, ' ', ''), 'count()=1') or ends-with($discriminator, 'exists()')">
                 <xsl:message terminate="yes">discriminator shouldn't end in count() or exists() - <xsl:value-of select="$discriminator"/></xsl:message>
@@ -164,7 +152,7 @@
                                 <xsl:value-of select="concat($selector, '.count() = 1')"/>
                             </xsl:when>
                             <xsl:otherwise>
-                                <xsl:value-of select="concat('Bundle.entry.resource.ofType(', $resourceType, ')', $discriminator, '.count() = 1')"/>
+                                <xsl:value-of select="concat(nts:bundleSelection($resourceType, $discriminator), '.count() = 1')"/>
                             </xsl:otherwise>
                         </xsl:choose>
                     </xsl:with-param>
@@ -185,7 +173,7 @@
                                     <xsl:value-of select="concat($selector, '.id.exists()')"/>
                                 </xsl:when>
                                 <xsl:otherwise>
-                                    <xsl:value-of select="concat('Bundle.entry.resource.ofType(', $resourceType, ')', $discriminator, '.id.exists()')"/>
+                                    <xsl:value-of select="concat(nts:bundleSelection($resourceType, $discriminator), '.id.exists()')"/>
                                 </xsl:otherwise>
                             </xsl:choose>
                         </xsl:with-param>
@@ -206,7 +194,7 @@
                                         <xsl:value-of select="concat($selector, '.id')"/>
                                     </xsl:when>
                                     <xsl:otherwise>
-                                        <xsl:value-of select="concat('Bundle.entry.resource.ofType(', $resourceType, ')', $discriminator, '.id')"/>
+                                        <xsl:value-of select="concat(nts:bundleSelection($resourceType, $discriminator), '.id')"/>
                                     </xsl:otherwise>
                                 </xsl:choose>
                             </xsl:attribute>

@@ -501,14 +501,15 @@ source fixture's type:
 
 ```xml
 <nts:minimumId source="cases/Patient.xml" mode="CheckContent"
-               discriminator="identifier.where(system = 'urn:example:mrn' and value = '123').exists()"/>
+               discriminator="identifier.where(system = 'urn:example:mrn' and value = '123')"/>
 ```
 
 The first action checks that exactly one Bundle entry resource of that type matches
 the predicate and stops the test on failure. The following action applies the minimum
 fixture to that same selection. `warningOnly` controls the content comparison. For
-multiple conditions, supply one `nts:discriminator` child per predicate; all must
-hold on the same resource.
+multiple conditions, use the same syntax as `nts:contentAsserts`. The generator
+joins the text of the `nts:discriminator` children with ` and ` in document order.
+Use parentheses in the predicate when combining `or` and `and`.
 
 After target filtering it generates each requested source and mode combination once
 from the processed fixture. The example writes

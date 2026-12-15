@@ -79,19 +79,13 @@
 
     <xsl:function name="nts:minimumSelection" as="xs:string">
         <xsl:param name="minimum" as="element(nts:minimumId)"/>
-        <xsl:variable name="criteria" select="$minimum/(@discriminator | nts:discriminator)"/>
-        <xsl:if test="($minimum/@discriminator and $minimum/nts:discriminator) or $criteria[not(normalize-space(.))]">
-            <xsl:message terminate="yes">Provide a non-empty discriminator attribute or discriminator elements.</xsl:message>
-        </xsl:if>
         <xsl:if test="$minimum/parent::f:assert/(f:expression | f:path)">
             <xsl:message terminate="yes">A minimumId discriminator supplies the assert expression. Remove the additional expression or path.</xsl:message>
         </xsl:if>
         <xsl:variable name="source" select="nts:minimumSource($minimum)"/>
         <xsl:variable name="resource" select="doc(nts:constructXMLFilePath($referenceDir, $source))/f:*"/>
         <xsl:if test="not($resource)"><xsl:message terminate="yes">Expected a FHIR XML source fixture for the discriminator.</xsl:message></xsl:if>
-        <xsl:variable name="predicate" select="if (count($criteria) = 1) then string($criteria)
-            else string-join(for $criterion in $criteria return concat('(', $criterion, ')'), ' and ')"/>
-        <xsl:sequence select="concat('Bundle.entry.resource.where($this is ', local-name($resource), ').where(', $predicate, ')')"/>
+        <xsl:sequence select="nts:bundleSelection(local-name($resource), nts:discriminatorFilter($minimum))"/>
     </xsl:function>
 
     <xsl:template name="checkSingleMinimumMatch">
