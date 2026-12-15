@@ -41,17 +41,25 @@
         <xsl:if test=".//nts:includeFixture">
             <xsl:message terminate="yes">Resolve nts:includeFixture before generating a minimum fixture.</xsl:message>
         </xsl:if>
+        <xsl:variable name="typed">
+            <xsl:call-template name="annotateFixture">
+                <xsl:with-param name="fixture" select="*"/>
+                <xsl:with-param name="keepRepeatedIdentifiers" select="$mode = 'fullcomparison'" tunnel="yes"/>
+            </xsl:call-template>
+        </xsl:variable>
         <xsl:choose>
             <xsl:when test="$mode = 'checkcontent'">
-                <xsl:variable name="typed">
-                    <xsl:call-template name="annotateFixture">
-                        <xsl:with-param name="fixture" select="*"/>
-                    </xsl:call-template>
+                <xsl:variable name="minimum">
+                    <xsl:apply-templates select="$typed/*" mode="checkcontent">
+                        <xsl:with-param name="comparisonMode" select="$mode" tunnel="yes"/>
+                    </xsl:apply-templates>
                 </xsl:variable>
-                <xsl:apply-templates select="$typed/*" mode="checkcontent"/>
+                <xsl:apply-templates select="$minimum/*" mode="distinctChecks"/>
             </xsl:when>
             <xsl:when test="$mode = 'fullcomparison'">
-                <xsl:apply-templates select="*" mode="fullcomparison"/>
+                <xsl:apply-templates select="$typed/*" mode="fullcomparison">
+                    <xsl:with-param name="comparisonMode" select="$mode" tunnel="yes"/>
+                </xsl:apply-templates>
             </xsl:when>
             <xsl:otherwise><xsl:message terminate="yes">Unknown minimum fixture mode.</xsl:message></xsl:otherwise>
         </xsl:choose>
@@ -142,15 +150,102 @@
         </xsl:copy>
     </xsl:template>
 
-    <xsl:template match="f:*[@nts:dataType='Reference']" mode="checkcontent">
+    <!-- Repeated source values can reduce to the same CheckContent expectation. -->
+    <xsl:template match="f:*" mode="distinctChecks">
+        <xsl:variable name="children">
+            <xsl:apply-templates select="f:*" mode="#current"/>
+        </xsl:variable>
+        <xsl:copy copy-namespaces="no">
+            <xsl:copy-of select="@*"/>
+            <xsl:copy-of select="$children/*[not(some $prior in preceding-sibling::* satisfies deep-equal(., $prior))]"/>
+        </xsl:copy>
+    </xsl:template>
+
+    <xsl:template match="f:Patient/f:birthDate[f:extension[@url='http://hl7.org/fhir/StructureDefinition/patient-birthTime']]" mode="checkcontent" priority="2">
+        <birthDate><xsl:apply-templates select="f:*" mode="#current"/></birthDate>
+    </xsl:template>
+
+    <!-- BirthCare accepts either country coding for the Netherlands. -->
+    <xsl:variable name="codeSpecification" select="'http://nictiz.nl/fhir/StructureDefinition/code-specification'"/>
+    <xsl:variable name="brpCountries" select="'urn:oid:2.16.840.1.113883.2.4.4.16.34'"/>
+
+    <xsl:template match="f:country[f:extension[@url=$codeSpecification]/f:valueCodeableConcept/f:coding[f:system/@value='urn:iso:std:iso:3166' and f:code/@value='NL']]"
+                  mode="checkcontent fullcomparison" priority="2">
+        <country>
+            <xsl:call-template name="flag"><xsl:with-param name="name" select="'existsWithValue'"/></xsl:call-template>
+            <xsl:apply-templates select="f:*" mode="#current"/>
+        </country>
+    </xsl:template>
+
+    <xsl:template match="f:country/f:extension[@url=$codeSpecification]/f:valueCodeableConcept[f:coding[f:system/@value='urn:iso:std:iso:3166' and f:code/@value='NL']]"
+                  mode="checkcontent fullcomparison">
+        <xsl:variable name="alternative">
+            <xsl:if test="not(f:coding[f:system/@value=$brpCountries and f:code/@value='6030'])">
+                <coding nts:dataType="Coding">
+                    <system value="{$brpCountries}" nts:dataType="uri"/>
+                    <code value="6030" nts:dataType="code"/>
+                    <display value="Nederland" nts:dataType="string"/>
+                </coding>
+            </xsl:if>
+        </xsl:variable>
+        <valueCodeableConcept>
+            <xsl:for-each select="(f:*, $alternative/f:coding)">
+                <xsl:choose>
+                    <xsl:when test="self::f:coding[(f:system/@value='urn:iso:std:iso:3166' and f:code/@value='NL') or (f:system/@value=$brpCountries and f:code/@value='6030')]">
+                        <coding>
+                            <xsl:call-template name="flag"><xsl:with-param name="name" select="'optional'"/></xsl:call-template>
+                            <xsl:apply-templates select="f:*" mode="#current"/>
+                        </coding>
+                    </xsl:when>
+                    <xsl:otherwise><xsl:apply-templates select="." mode="#current"/></xsl:otherwise>
+                </xsl:choose>
+            </xsl:for-each>
+        </valueCodeableConcept>
+    </xsl:template>
+
+    <!-- These namespaces identify a particular kind of Dutch identifier. -->
+    <xsl:variable name="identifierSystems" select="(
+        'http://fhir.nl/fhir/NamingSystem/bsn', 'http://fhir.nl/fhir/NamingSystem/agb-z',
+        'http://fhir.nl/fhir/NamingSystem/uzi-nr-pers', 'http://fhir.nl/fhir/NamingSystem/ura',
+        'urn:oid:2.16.840.1.113883.2.4.3.22.97.4')"/>
+    <xsl:template match="f:*[@nts:dataType='Identifier']/f:system[@value=$identifierSystems]" mode="fullcomparison" priority="2">
+        <system><xsl:copy-of select="@value"/><xsl:apply-templates select="f:*" mode="#current"/></system>
+    </xsl:template>
+
+    <xsl:template match="f:*[@nts:dataType='Identifier']/f:system | f:*[@nts:dataType='Identifier']/f:value |
+                         f:*[@nts:dataType='Attachment']/f:url[@value]" mode="fullcomparison">
+        <xsl:copy copy-namespaces="no">
+            <xsl:call-template name="flag"><xsl:with-param name="name" select="if (@value) then 'existsWithValue' else 'exists'"/></xsl:call-template>
+        </xsl:copy>
+    </xsl:template>
+
+    <xsl:template match="f:*[@nts:dataType='Reference']" mode="checkcontent fullcomparison">
+        <xsl:param name="comparisonMode" tunnel="yes"/>
         <xsl:copy copy-namespaces="no">
             <xsl:call-template name="optional-extension"/>
-            <xsl:apply-templates select="f:extension|f:modifierExtension" mode="#current"/>
-            <extension url="{concat($instruction,'choice')}">
-                <extension url="option"><valueReference><reference><xsl:call-template name="flag"/></reference></valueReference></extension>
-                <extension url="option"><valueReference><identifier><xsl:call-template name="flag"/></identifier></valueReference></extension>
-            </extension>
-            <display><xsl:call-template name="flag"/></display>
+            <xsl:if test="$comparisonMode='checkcontent' or f:reference or f:identifier">
+                <extension url="{concat($instruction,'choice')}">
+                    <extension url="option"><valueReference><reference>
+                        <xsl:call-template name="flag"><xsl:with-param name="name" select="if ($comparisonMode='checkcontent') then 'exists' else 'existsWithValue'"/></xsl:call-template>
+                    </reference></valueReference></extension>
+                    <extension url="option"><valueReference><identifier>
+                        <xsl:choose>
+                            <xsl:when test="$comparisonMode='checkcontent'"><xsl:call-template name="flag"/></xsl:when>
+                            <xsl:otherwise>
+                                <system><xsl:call-template name="flag"><xsl:with-param name="name" select="'existsWithValue'"/></xsl:call-template></system>
+                                <value><xsl:call-template name="flag"><xsl:with-param name="name" select="'existsWithValue'"/></xsl:call-template></value>
+                            </xsl:otherwise>
+                        </xsl:choose>
+                    </identifier></valueReference></extension>
+                </extension>
+            </xsl:if>
+            <xsl:choose>
+                <xsl:when test="$comparisonMode='checkcontent'">
+                    <xsl:apply-templates select="f:extension | f:modifierExtension" mode="#current"/>
+                    <display><xsl:call-template name="flag"/></display>
+                </xsl:when>
+                <xsl:otherwise><xsl:apply-templates select="f:* except (f:reference | f:identifier)" mode="#current"/></xsl:otherwise>
+            </xsl:choose>
         </xsl:copy>
     </xsl:template>
 </xsl:stylesheet>

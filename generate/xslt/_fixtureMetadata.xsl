@@ -64,6 +64,8 @@
         <xsl:param name="parentResourceElementPath" required="no"/>
         <xsl:param name="parentResourceDataType" required="no"/>
 
+        <xsl:param name="keepRepeatedIdentifiers" select="false()" tunnel="yes"/>
+
         <!-- We need to assume what would be the polymorphicElementPath if the element is indeed polymorphic -->
         <xsl:variable name="polymorphicElementPath">
             <xsl:choose>
@@ -265,7 +267,7 @@
         </xsl:variable>
 
         <xsl:choose>
-            <xsl:when test="$dataType = 'Identifier' and preceding-sibling::*[local-name() = fn:current()/local-name()]">
+            <xsl:when test="not($keepRepeatedIdentifiers) and $dataType = 'Identifier' and preceding-sibling::*[local-name() = fn:current()/local-name()]">
                 <xsl:message>Double Identifier detected: <xsl:value-of select="$elementPath"/> - Please check if this is a specific use case or not. If yes, it should be added to generateAsserts</xsl:message>
             </xsl:when>
             <xsl:otherwise>

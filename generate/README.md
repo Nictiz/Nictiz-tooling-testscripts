@@ -529,10 +529,17 @@ assert. A normal FHIR `minimumId` can still reference a hand-authored fixture.
   requires a value, a date requires presence, and a Reference accepts a reference or
   identifier and requires a display. The generated fixture expresses these checks using
   the Conformancelab minimumId instructions.
-* **FullComparison** currently retains the supplied FHIR values, including literal
-  references. Its transformation mode is separate so datatype-specific rules can be added.
-  Both modes omit resource ids and narratives and mark code-specification extensions
-  optional on their direct value element.
+* **FullComparison** compares a Reference by accepting either a populated reference or
+  an identifier with a populated system and value. It checks the supplied display.
+  For standalone identifiers it checks for a value and retains the namespace for the
+  Dutch identification systems used in BirthCare. An attachment URL must have a value.
+  Other supplied values normally compare literally.
+
+Both modes omit resource ids and narratives. They mark the direct value of a
+code-specification extension optional. For a Dutch address country coded as ISO
+`NL`, they check for a country value and mark the ISO and BRP (`6030`)
+codings optional individually. CheckContent collapses identical expectations
+from repeated elements.
 
 ### Building multiple projects
 
