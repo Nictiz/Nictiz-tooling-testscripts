@@ -300,6 +300,39 @@
         </sequential>
     </macrodef>
 
+    <macrodef name="generate-minimum-fixtures">
+        <attribute name="mode"/>
+        <attribute name="suffix"/>
+        <sequential>
+            <if>
+                <and>
+                    <isset property="minimumfixtures.@{mode}.includes"/>
+                    <not><equals arg1="${minimumfixtures.@{mode}.includes}" arg2="" trim="true"/></not>
+                </and>
+                <then>
+                    <local name="fixture.root"/>
+                    <property name="fixture.root" location="${output.dir.abs}/${reference.subdir}"/>
+                    <xslt basedir="${fixture.root}" destdir="${fixture.root}/minimum/@{mode}"
+                          style="${xslt.dir}/generateMinimumFixture.xsl" useImplicitFileset="false" failOnNoResources="false"
+                          classpath="${Saxon-HE.jar}">
+                        <factory name="net.sf.saxon.TransformerFactoryImpl"/>
+                        <fileset dir="${fixture.root}" includes="${minimumfixtures.@{mode}.includes}" excludes="minimum/**">
+                            <filename name="**/*.xml"/>
+                            <not>
+                                <present targetdir="${reference.dir}/minimum/@{mode}">
+                                    <globmapper from="*.xml" to="*@{suffix}.xml"/>
+                                </present>
+                            </not>
+                        </fileset>
+                        <globmapper from="*.xml" to="*@{suffix}.xml"/>
+                        <param name="minimumMode" expression="@{mode}"/>
+                        <param name="fhirVersion" expression="${fhir.version}"/>
+                    </xslt>
+                </then>
+            </if>
+        </sequential>
+    </macrodef>
+
     <macrodef name="process-references" description="Process the fixtures and rules in the _references folder and copy the result to the destination folder. Processing means that the nts:includeFixture tag will be resolved to the referenced file, that a check is done for the existence of fixtures and rules which are referenced from the TestScript, and that rules from the global scope will be included in the output.">
         <attribute name="references.file" description="A property file with the fixtures and rules. See the documentation on collect-references for more info."/>
 
@@ -308,34 +341,6 @@
             <local name="fixtures"/>
             <local name="rules"/>
             <property file="@{references.file}"/>
-
-            <!-- Check if all declared fixtures exist or, when it is a JSON fixture, an XML equivalent exists. -->
-            <for param="fixture" list="${fixtures}" delimiter=";">
-                <sequential>
-                    <local name="fixture.asxml"/>
-                    <propertyregex property="fixture.asxml" input="@{fixture}" regexp="\.json" replace=".xml" defaultValue="@{fixture}"/>
-                    <if>
-                        <not>
-                            <available file="${input.dir.abs}/${reference.subdir}/@{fixture}"/>
-                        </not>
-                        <then>
-                            <if>
-                                <and>
-                                    <available file="${input.dir.abs}/${reference.subdir}/${fixture.asxml}"/>
-                                    <isset property="convert.to.json.file"/>
-                                </and>
-                                <then>
-                                    <echo message="@{fixture} will need to be generated from its XML counterpart."/>
-                                    <echo message="${output.dir.abs}/${reference.subdir}/${fixture.asxml} " file="${convert.to.json.file}" append="true"/>
-                                </then>
-                                <else>
-                                    <fail message="Fixture '@{fixture}' is referenced but doesn't exist"/>
-                                </else>
-                            </if>
-                        </then>
-                    </if>
-                </sequential>
-            </for>
 
             <!-- Copy over the _reference dir with fixtures and rules -->
             <copy todir="${output.dir.abs}/${reference.subdir}">
@@ -361,6 +366,37 @@
                     </sequential>
                 </then>
             </if>
+
+            <generate-minimum-fixtures mode="checkcontent" suffix="-min"/>
+            <generate-minimum-fixtures mode="fullcomparison" suffix="-full-min"/>
+
+            <!-- Check if all declared fixtures exist or, when it is a JSON fixture, an XML equivalent exists. -->
+            <for param="fixture" list="${fixtures}" delimiter=";">
+                <sequential>
+                    <local name="fixture.asxml"/>
+                    <propertyregex property="fixture.asxml" input="@{fixture}" regexp="\.json" replace=".xml" defaultValue="@{fixture}"/>
+                    <if>
+                        <not>
+                            <available file="${output.dir.abs}/${reference.subdir}/@{fixture}"/>
+                        </not>
+                        <then>
+                            <if>
+                                <and>
+                                    <available file="${output.dir.abs}/${reference.subdir}/${fixture.asxml}"/>
+                                    <isset property="convert.to.json.file"/>
+                                </and>
+                                <then>
+                                    <echo message="@{fixture} will need to be generated from its XML counterpart."/>
+                                    <echo message="${output.dir.abs}/${reference.subdir}/${fixture.asxml} " file="${convert.to.json.file}" append="true"/>
+                                </then>
+                                <else>
+                                    <fail message="Fixture '@{fixture}' is referenced but doesn't exist"/>
+                                </else>
+                            </if>
+                        </then>
+                    </if>
+                </sequential>
+            </for>
 
             <!-- Copy all rules from the global scope if they don't exist in the local scope, or fail if they don't
                  exist there as well. -->

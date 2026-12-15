@@ -481,6 +481,36 @@ The following optional parameters may be used:
 - `version.addition`: a string that will be added verbatim to the value in the `TestScript.version` from the input file. If this element is absent, it will be populated with this value.
 - `convert.to.json.file`: the path of a writable file where all referenced JSON fixtures are collected that don't exists, but for which an XML counterpart exists. This file can be used for the 'convertXmlToJson' script in this repo. If this parameter is not set, this situation will be treated like any other missing fixture and the build will fail.
 
+### Generating minimum fixtures
+
+Select XML scenario resources with Ant include patterns in the project's `build.properties`.
+Each property enables its mode independently. To generate both from the same resources:
+
+```properties
+minimumfixtures.checkcontent.includes = cases/**/*.xml
+minimumfixtures.fullcomparison.includes = cases/**/*.xml
+```
+
+Patterns are relative to the reference directory (normally `_reference`). For
+`cases/Patient.xml` the build writes `minimum/checkcontent/cases/Patient-min.xml` and
+`minimum/fullcomparison/cases/Patient-full-min.xml` in the output reference directory.
+Subdirectories keep identically named resources in different cases separate. A fixture
+authored at the corresponding minimum path takes precedence. The build skips `minimum/**`
+when selecting inputs and resolves fixture inclusions before generating the minimums.
+
+* **CheckContent** uses the STU3 or R4 StructureDefinitions and the datatype annotations
+  used by `nts:contentAsserts`. For example, a code retains its value, a string normally
+  requires a value, a date requires presence, and a Reference accepts a reference or
+  identifier and requires a display. The generated fixture expresses these checks using
+  the Conformancelab minimumId instructions.
+* **FullComparison** currently retains the supplied FHIR values, including literal
+  references. Its transformation mode is separate so datatype-specific rules can be added.
+  Both modes omit resource ids and narratives and mark code-specification extensions
+  optional on their direct value element.
+
+TestScript authors can reference the generated XML fixtures explicitly. Enabling generation
+does not add assertions or remove existing `nts:contentAsserts`.
+
 ### Building multiple projects
 
 An additional buildscript is available (`ant/build-multiple.xml`) to build multiple projects, as long as each project has a `build.properties` file to set the parameters for a normal build using the procedure described above. To use this script, you need to include it in another script and set the following:
