@@ -483,18 +483,19 @@ The following optional parameters may be used:
 
 ### Generating minimum fixtures
 
-Within an NTS assert, use `nts:minimumId` to name the XML source fixture (relative
-to the reference directory) and select exactly one mode:
+Place `nts:minimumId` directly inside a `test` or `setup` to generate an action
+with a minimumId assert. Specify the XML source fixture relative to the reference
+directory and select one comparison mode.
 
 ```xml
-<assert>
-    <direction value="response"/>
-    <nts:minimumId source="cases/Patient.xml" mode="CheckContent"/>
-    <warningOnly value="false"/>
-</assert>
+<nts:minimumId source="cases/Patient.xml" mode="CheckContent" warningOnly="true"/>
 ```
 
-The build expands this instruction to a FHIR minimumId and its fixture declaration.
+Omit `warningOnly` for the default `false`. To supply additional assert fields
+such as `direction` or `expression`, place `nts:minimumId` inside your own
+`action/assert`. In that form, specify `warningOnly` either on the instruction
+or as an assert child.
+
 After target filtering it generates each requested source and mode combination once
 from the processed fixture. The example writes
 `minimum/generated/checkcontent/cases/Patient.xml` under the output reference

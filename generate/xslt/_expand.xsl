@@ -63,8 +63,17 @@
         <xsl:param name="referenceBase" tunnel="yes"/>
         <xsl:variable name="mode" select="lower-case(@mode)"/>
         <xsl:variable name="source" select="string(@source)"/>
-        <xsl:if test="not(parent::f:assert) or count(../(f:minimumId | nts:minimumId)) != 1">
+        <xsl:if test="parent::f:assert and count(../(f:minimumId | nts:minimumId)) != 1">
             <xsl:message terminate="yes">Use exactly one minimumId per assert.</xsl:message>
+        </xsl:if>
+        <xsl:if test="not(parent::f:assert or parent::f:test or parent::f:setup)">
+            <xsl:message terminate="yes">Place nts:minimumId inside a test, setup or assert.</xsl:message>
+        </xsl:if>
+        <xsl:if test="@warningOnly and not(@warningOnly = ('true','false'))">
+            <xsl:message terminate="yes">nts:minimumId/@warningOnly must be true or false.</xsl:message>
+        </xsl:if>
+        <xsl:if test="@warningOnly and ../f:warningOnly">
+            <xsl:message terminate="yes">Specify warningOnly only once per assert.</xsl:message>
         </xsl:if>
         <xsl:if test="not($mode = ('checkcontent', 'fullcomparison'))">
             <xsl:message terminate="yes">nts:minimumId requires mode CheckContent or FullComparison.</xsl:message>
@@ -81,7 +90,24 @@
                 <reference value="{nts:constructFilePath($referenceBase, concat('minimum/generated/', $mode, '/', $source))}"/>
             </resource>
         </fixture>
-        <minimumId value="{$id}"/>
+        <xsl:variable name="comparison" as="element()+">
+            <minimumId value="{$id}"/>
+            <xsl:if test="@warningOnly">
+                <warningOnly value="{@warningOnly}"/>
+            </xsl:if>
+        </xsl:variable>
+        <xsl:choose>
+            <xsl:when test="parent::f:assert">
+                <xsl:sequence select="$comparison"/>
+            </xsl:when>
+            <xsl:otherwise>
+                <action>
+                    <assert>
+                        <xsl:sequence select="$comparison"/>
+                    </assert>
+                </action>
+            </xsl:otherwise>
+        </xsl:choose>
     </xsl:template>
 
     <!-- Handle the magic parameter $_FORMAT in contentType -->
