@@ -58,8 +58,8 @@
     </xsl:template>
     
     <!-- An explicit assert needs the cardinality check as a sibling action. -->
-    <xsl:template match="f:action[f:assert/nts:minimumId[@discriminator or nts:discriminator]]" mode="expand">
-        <xsl:for-each select="f:assert/nts:minimumId[@discriminator or nts:discriminator]">
+    <xsl:template match="f:action[f:assert/nts:minimumId[@discriminator or nts:discriminator or @selector or @resourceIdVariable]]" mode="expand">
+        <xsl:for-each select="f:assert/nts:minimumId[@discriminator or nts:discriminator or @selector or @resourceIdVariable]">
             <xsl:call-template name="checkSingleMinimumMatch">
                 <xsl:with-param name="selection" select="nts:minimumSelection(.)"/>
             </xsl:call-template>
@@ -82,10 +82,19 @@
         <xsl:if test="$minimum/parent::f:assert/(f:expression | f:path)">
             <xsl:message terminate="yes">A minimumId discriminator supplies the assert expression. Remove the additional expression or path.</xsl:message>
         </xsl:if>
+        <xsl:if test="$minimum/@selector and ($minimum/@discriminator or $minimum/nts:discriminator or not(normalize-space($minimum/@selector)))">
+            <xsl:message terminate="yes">Supply a selector or a discriminator for minimumId.</xsl:message>
+        </xsl:if>
+        <xsl:sequence select="if ($minimum/@selector) then string($minimum/@selector)
+                              else nts:bundleSelection(nts:minimumResourceType($minimum), nts:discriminatorFilter($minimum))"/>
+    </xsl:function>
+
+    <xsl:function name="nts:minimumResourceType" as="xs:string">
+        <xsl:param name="minimum" as="element(nts:minimumId)"/>
         <xsl:variable name="source" select="nts:minimumSource($minimum)"/>
         <xsl:variable name="resource" select="doc(nts:constructXMLFilePath($referenceDir, $source))/f:*"/>
         <xsl:if test="not($resource)"><xsl:message terminate="yes">Expected a FHIR XML source fixture for the discriminator.</xsl:message></xsl:if>
-        <xsl:sequence select="nts:bundleSelection(local-name($resource), nts:discriminatorFilter($minimum))"/>
+        <xsl:sequence select="local-name($resource)"/>
     </xsl:function>
 
     <xsl:template name="checkSingleMinimumMatch">
@@ -99,6 +108,24 @@
                 <warningOnly value="false"/>
             </assert>
         </action>
+        <xsl:if test="@resourceIdVariable">
+            <xsl:if test="not(normalize-space(@responseId)) or not(normalize-space(@resourceIdVariable)) or ../f:direction[@value != 'response'] or ../f:sourceId[@value != current()/@responseId]">
+                <xsl:message terminate="yes">A resourceIdVariable requires a variable name and responseId.</xsl:message>
+            </xsl:if>
+            <variable>
+                <name value="{@resourceIdVariable}"/>
+                <expression value="{$selection}.id"/>
+                <sourceId value="{@responseId}"/>
+            </variable>
+            <action>
+                <assert nts:stopTestOnFail="true">
+                    <description value="The selected resource has an id."/>
+                    <direction value="response"/>
+                    <expression value="{$selection}.id.exists()"/>
+                    <warningOnly value="false"/>
+                </assert>
+            </action>
+        </xsl:if>
     </xsl:template>
 
     <!-- The generated path records both inputs so the fixture build can use the
@@ -130,7 +157,7 @@
                 <reference value="{nts:constructFilePath($referenceBase, concat('minimum/generated/', $mode, '/', $source))}"/>
             </resource>
         </fixture>
-        <xsl:variable name="selection" select="if (@discriminator or nts:discriminator) then nts:minimumSelection(.) else ()"/>
+        <xsl:variable name="selection" select="if (@discriminator or nts:discriminator or @selector or @resourceIdVariable) then nts:minimumSelection(.) else ()"/>
         <xsl:if test="$selection and not(parent::f:assert)">
             <xsl:call-template name="checkSingleMinimumMatch">
                 <xsl:with-param name="selection" select="$selection"/>
@@ -139,7 +166,10 @@
         <xsl:variable name="comparison" as="element()+">
             <xsl:if test="$selection">
                 <xsl:if test="not(parent::f:assert)"><direction value="response"/></xsl:if>
-                <expression value="{$selection}"/>
+                <xsl:variable name="comparisonSelection" select="if (@resourceIdVariable)
+                    then nts:bundleSelection(nts:minimumResourceType(.), concat(&quot;.where(id = '${&quot;, @resourceIdVariable, &quot;}')&quot;))
+                    else $selection"/>
+                <expression value="{$comparisonSelection}"/>
             </xsl:if>
             <minimumId value="{$id}"/>
             <xsl:if test="@warningOnly">
@@ -153,6 +183,8 @@
             <xsl:otherwise>
                 <action>
                     <assert>
+                        <xsl:if test="@label"><label value="{@label}"/></xsl:if>
+                        <xsl:if test="@description"><description value="{@description}"/></xsl:if>
                         <xsl:sequence select="$comparison"/>
                     </assert>
                 </action>

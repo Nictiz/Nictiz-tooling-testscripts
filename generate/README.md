@@ -511,6 +511,13 @@ multiple conditions, use the same syntax as `nts:contentAsserts`. The generator
 joins the text of the `nts:discriminator` children with ` and ` in document order.
 Use parentheses in the predicate when combining `or` and `and`.
 
+Use `selector` for a complete FHIRPath selection, for example when the choice
+depends on an index or a comparison between entries. To capture the selected
+resource's id from a saved response, set `resourceIdVariable` and `responseId`.
+The build checks that exactly one resource matches and that it has an id, then
+compares the resource with that id. The action shorthand accepts `label` and
+`description` for the comparison assert.
+
 After target filtering it generates each requested source and mode combination once
 from the processed fixture. The example writes
 `minimum/generated/checkcontent/cases/Patient.xml` under the output reference
