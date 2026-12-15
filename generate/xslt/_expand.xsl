@@ -57,12 +57,62 @@
         </fixture>
     </xsl:template>
     
+    <!-- An explicit assert needs the cardinality check as a sibling action. -->
+    <xsl:template match="f:action[f:assert/nts:minimumId[@discriminator or nts:discriminator]]" mode="expand">
+        <xsl:for-each select="f:assert/nts:minimumId[@discriminator or nts:discriminator]">
+            <xsl:call-template name="checkSingleMinimumMatch">
+                <xsl:with-param name="selection" select="nts:minimumSelection(.)"/>
+            </xsl:call-template>
+        </xsl:for-each>
+        <xsl:next-match/>
+    </xsl:template>
+
+    <xsl:function name="nts:minimumSource" as="xs:string">
+        <xsl:param name="minimum" as="element(nts:minimumId)"/>
+        <xsl:variable name="source" select="string($minimum/@source)"/>
+        <xsl:if test="not(ends-with($source, '.xml')) or tokenize($source, '/') = ('', '.', '..')
+                      or matches($source, '[:\\?#%;]')">
+            <xsl:message terminate="yes">nts:minimumId requires a relative XML fixture path in @source.</xsl:message>
+        </xsl:if>
+        <xsl:sequence select="$source"/>
+    </xsl:function>
+
+    <xsl:function name="nts:minimumSelection" as="xs:string">
+        <xsl:param name="minimum" as="element(nts:minimumId)"/>
+        <xsl:variable name="criteria" select="$minimum/(@discriminator | nts:discriminator)"/>
+        <xsl:if test="($minimum/@discriminator and $minimum/nts:discriminator) or $criteria[not(normalize-space(.))]">
+            <xsl:message terminate="yes">Provide a non-empty discriminator attribute or discriminator elements.</xsl:message>
+        </xsl:if>
+        <xsl:if test="$minimum/parent::f:assert/(f:expression | f:path)">
+            <xsl:message terminate="yes">A minimumId discriminator supplies the assert expression. Remove the additional expression or path.</xsl:message>
+        </xsl:if>
+        <xsl:variable name="source" select="nts:minimumSource($minimum)"/>
+        <xsl:variable name="resource" select="doc(nts:constructXMLFilePath($referenceDir, $source))/f:*"/>
+        <xsl:if test="not($resource)"><xsl:message terminate="yes">Expected a FHIR XML source fixture for the discriminator.</xsl:message></xsl:if>
+        <xsl:variable name="predicate" select="if (count($criteria) = 1) then string($criteria)
+            else string-join(for $criterion in $criteria return concat('(', $criterion, ')'), ' and ')"/>
+        <xsl:sequence select="concat('Bundle.entry.resource.where($this is ', local-name($resource), ').where(', $predicate, ')')"/>
+    </xsl:function>
+
+    <xsl:template name="checkSingleMinimumMatch">
+        <xsl:param name="selection" as="xs:string" required="yes"/>
+        <action>
+            <assert nts:stopTestOnFail="true">
+                <description value="The Bundle contains exactly one resource matching the minimum fixture discriminator."/>
+                <direction value="{(../f:direction/@value, 'response')[1]}"/>
+                <expression value="{$selection}.count() = 1"/>
+                <xsl:copy-of select="../f:sourceId"/>
+                <warningOnly value="false"/>
+            </assert>
+        </action>
+    </xsl:template>
+
     <!-- The generated path records both inputs so the fixture build can use the
          declarations that survive component expansion and target filtering. -->
     <xsl:template match="nts:minimumId" mode="expand">
         <xsl:param name="referenceBase" tunnel="yes"/>
         <xsl:variable name="mode" select="lower-case(@mode)"/>
-        <xsl:variable name="source" select="string(@source)"/>
+        <xsl:variable name="source" select="nts:minimumSource(.)"/>
         <xsl:if test="parent::f:assert and count(../(f:minimumId | nts:minimumId)) != 1">
             <xsl:message terminate="yes">Use exactly one minimumId per assert.</xsl:message>
         </xsl:if>
@@ -78,10 +128,6 @@
         <xsl:if test="not($mode = ('checkcontent', 'fullcomparison'))">
             <xsl:message terminate="yes">nts:minimumId requires mode CheckContent or FullComparison.</xsl:message>
         </xsl:if>
-        <xsl:if test="not(ends-with($source, '.xml')) or tokenize($source, '/') = ('', '.', '..')
-                      or matches($source, '[:\\?#%;]')">
-            <xsl:message terminate="yes">nts:minimumId requires a relative XML fixture path in @source.</xsl:message>
-        </xsl:if>
         <xsl:variable name="id" select="concat('nts-minimum-', count(preceding::nts:minimumId) + 1)"/>
         <fixture id="{$id}">
             <autocreate value="false"/>
@@ -90,7 +136,17 @@
                 <reference value="{nts:constructFilePath($referenceBase, concat('minimum/generated/', $mode, '/', $source))}"/>
             </resource>
         </fixture>
+        <xsl:variable name="selection" select="if (@discriminator or nts:discriminator) then nts:minimumSelection(.) else ()"/>
+        <xsl:if test="$selection and not(parent::f:assert)">
+            <xsl:call-template name="checkSingleMinimumMatch">
+                <xsl:with-param name="selection" select="$selection"/>
+            </xsl:call-template>
+        </xsl:if>
         <xsl:variable name="comparison" as="element()+">
+            <xsl:if test="$selection">
+                <xsl:if test="not(parent::f:assert)"><direction value="response"/></xsl:if>
+                <expression value="{$selection}"/>
+            </xsl:if>
             <minimumId value="{$id}"/>
             <xsl:if test="@warningOnly">
                 <warningOnly value="{@warningOnly}"/>

@@ -496,6 +496,20 @@ such as `direction` or `expression`, place `nts:minimumId` inside your own
 `action/assert`. In that form, specify `warningOnly` either on the instruction
 or as an assert child.
 
+For a Bundle response, supply a FHIRPath predicate relative to a resource of the
+source fixture's type:
+
+```xml
+<nts:minimumId source="cases/Patient.xml" mode="CheckContent"
+               discriminator="identifier.where(system = 'urn:example:mrn' and value = '123').exists()"/>
+```
+
+The first action checks that exactly one Bundle entry resource of that type matches
+the predicate and stops the test on failure. The following action applies the minimum
+fixture to that same selection. `warningOnly` controls the content comparison. For
+multiple conditions, supply one `nts:discriminator` child per predicate; all must
+hold on the same resource.
+
 After target filtering it generates each requested source and mode combination once
 from the processed fixture. The example writes
 `minimum/generated/checkcontent/cases/Patient.xml` under the output reference
