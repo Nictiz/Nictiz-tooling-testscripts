@@ -531,15 +531,29 @@ assert. A normal FHIR `minimumId` can still reference a hand-authored fixture.
   the Conformancelab minimumId instructions.
 * **FullComparison** compares a Reference by accepting either a populated reference or
   an identifier with a populated system and value. It checks the supplied display.
-  For standalone identifiers it checks for a value and retains the namespace for the
-  Dutch identification systems used in BirthCare. An attachment URL must have a value.
-  Other supplied values normally compare literally.
+  For standalone identifiers it checks for a value. An attachment URL must have
+  a value. Other supplied values normally compare literally.
 
-Both modes omit resource ids and narratives. They mark the direct value of a
-code-specification extension optional. For a Dutch address country coded as ISO
-`NL`, they check for a country value and mark the ISO and BRP (`6030`)
-codings optional individually. CheckContent collapses identical expectations
-from repeated elements.
+Both modes omit resource ids and narratives and mark the direct value of a
+code-specification extension optional. CheckContent collapses identical
+expectations from repeated elements.
+
+A project can set `minimum.rules.file` in `build.properties` to an XML file
+relative to the Ant base directory. In FullComparison, each `identifierSystem`
+preserves the specified namespace when checking an identifier. A `codingGroup`
+applies to a code-specification extension on the named datatype and element.
+When the source contains a coding from the group, both modes require the
+element to have a value and mark each coding in the group optional.
+
+```xml
+<minimumFixtureRules>
+    <identifierSystem uri="https://example.org/staff-number"/>
+    <codingGroup datatype="Address" element="country">
+        <coding system="urn:iso:std:iso:3166" code="BE" display="Belgium"/>
+        <coding system="https://example.org/countries" code="056" display="Belgium"/>
+    </codingGroup>
+</minimumFixtureRules>
+```
 
 ### Building multiple projects
 

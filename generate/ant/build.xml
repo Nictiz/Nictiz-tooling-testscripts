@@ -335,12 +335,19 @@
                 </then>
             </if>
 
+            <local name="minimum.rules.url"/>
+            <if>
+                <isset property="minimum.rules.file"/>
+                <then><makeurl file="${minimum.rules.file}" property="minimum.rules.url"/></then>
+                <else><property name="minimum.rules.url" value=""/></else>
+            </if>
             <makeurl file="${output.dir.abs}/${reference.subdir}" property="minimum.reference.url"/>
             <java classname="net.sf.saxon.Transform" classpath="${Saxon-HE.jar}" failonerror="true">
                 <arg value="-s:${minimum.requests.file}"/>
                 <arg value="-xsl:${xslt.dir}/generateMinimumFixture.xsl"/>
                 <arg value="-it:generateRequestedFixtures"/>
                 <arg value="referenceRoot=${minimum.reference.url}/"/>
+                <arg value="rulesUri=${minimum.rules.url}"/>
                 <arg value="fhirVersion=${fhir.version}"/>
             </java>
 

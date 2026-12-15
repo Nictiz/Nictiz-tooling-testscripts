@@ -165,33 +165,48 @@
         <birthDate><xsl:apply-templates select="f:*" mode="#current"/></birthDate>
     </xsl:template>
 
-    <!-- BirthCare accepts either country coding for the Netherlands. -->
+    <xsl:param name="rulesUri" select="''"/>
+    <xsl:variable name="rules" select="if ($rulesUri != '') then doc($rulesUri)/minimumFixtureRules else ()"/>
+    <xsl:variable name="identifierSystems" select="$rules/identifierSystem/@uri"/>
     <xsl:variable name="codeSpecification" select="'http://nictiz.nl/fhir/StructureDefinition/code-specification'"/>
-    <xsl:variable name="brpCountries" select="'urn:oid:2.16.840.1.113883.2.4.4.16.34'"/>
 
-    <xsl:template match="f:country[f:extension[@url=$codeSpecification]/f:valueCodeableConcept/f:coding[f:system/@value='urn:iso:std:iso:3166' and f:code/@value='NL']]"
+    <xsl:function name="nts:codingGroup" as="element(codingGroup)?">
+        <xsl:param name="concept" as="element()"/>
+        <xsl:variable name="field" select="$concept/../.."/>
+        <xsl:sequence select="$rules/codingGroup[@datatype=$field/../@nts:dataType and @element=local-name($field)]
+            [some $candidate in coding satisfies
+                exists($concept/f:coding[f:system/@value=$candidate/@system and f:code/@value=$candidate/@code])][1]"/>
+    </xsl:function>
+
+    <xsl:template match="f:*[f:extension[@url=$codeSpecification]/f:valueCodeableConcept[nts:codingGroup(.)]]"
                   mode="checkcontent fullcomparison" priority="2">
-        <country>
+        <xsl:copy copy-namespaces="no">
             <xsl:call-template name="flag"><xsl:with-param name="name" select="'existsWithValue'"/></xsl:call-template>
             <xsl:apply-templates select="f:*" mode="#current"/>
-        </country>
+        </xsl:copy>
     </xsl:template>
 
-    <xsl:template match="f:country/f:extension[@url=$codeSpecification]/f:valueCodeableConcept[f:coding[f:system/@value='urn:iso:std:iso:3166' and f:code/@value='NL']]"
+    <xsl:template match="f:extension[@url=$codeSpecification]/f:valueCodeableConcept[nts:codingGroup(.)]"
                   mode="checkcontent fullcomparison">
-        <xsl:variable name="alternative">
-            <xsl:if test="not(f:coding[f:system/@value=$brpCountries and f:code/@value='6030'])">
-                <coding nts:dataType="Coding">
-                    <system value="{$brpCountries}" nts:dataType="uri"/>
-                    <code value="6030" nts:dataType="code"/>
-                    <display value="Nederland" nts:dataType="string"/>
-                </coding>
-            </xsl:if>
+        <xsl:variable name="source" select="."/>
+        <xsl:variable name="group" select="nts:codingGroup(.)"/>
+        <xsl:variable name="alternatives">
+            <xsl:for-each select="$group/coding">
+                <xsl:variable name="candidate" select="."/>
+                <xsl:if test="not($source/f:coding[f:system/@value=$candidate/@system and f:code/@value=$candidate/@code])">
+                    <coding nts:dataType="Coding">
+                        <system value="{@system}" nts:dataType="uri"/>
+                        <code value="{@code}" nts:dataType="code"/>
+                        <xsl:if test="@display"><display value="{@display}" nts:dataType="string"/></xsl:if>
+                    </coding>
+                </xsl:if>
+            </xsl:for-each>
         </xsl:variable>
         <valueCodeableConcept>
-            <xsl:for-each select="(f:*, $alternative/f:coding)">
+            <xsl:for-each select="(f:*, $alternatives/f:coding)">
+                <xsl:variable name="coding" select="."/>
                 <xsl:choose>
-                    <xsl:when test="self::f:coding[(f:system/@value='urn:iso:std:iso:3166' and f:code/@value='NL') or (f:system/@value=$brpCountries and f:code/@value='6030')]">
+                    <xsl:when test="self::f:coding and $group/coding[@system=$coding/f:system/@value and @code=$coding/f:code/@value]">
                         <coding>
                             <xsl:call-template name="flag"><xsl:with-param name="name" select="'optional'"/></xsl:call-template>
                             <xsl:apply-templates select="f:*" mode="#current"/>
@@ -203,11 +218,6 @@
         </valueCodeableConcept>
     </xsl:template>
 
-    <!-- These namespaces identify a particular kind of Dutch identifier. -->
-    <xsl:variable name="identifierSystems" select="(
-        'http://fhir.nl/fhir/NamingSystem/bsn', 'http://fhir.nl/fhir/NamingSystem/agb-z',
-        'http://fhir.nl/fhir/NamingSystem/uzi-nr-pers', 'http://fhir.nl/fhir/NamingSystem/ura',
-        'urn:oid:2.16.840.1.113883.2.4.3.22.97.4')"/>
     <xsl:template match="f:*[@nts:dataType='Identifier']/f:system[@value=$identifierSystems]" mode="fullcomparison" priority="2">
         <system><xsl:copy-of select="@value"/><xsl:apply-templates select="f:*" mode="#current"/></system>
     </xsl:template>
